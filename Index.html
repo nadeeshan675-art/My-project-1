@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SL Business Pro Enterprise v6</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel Standalone -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-200">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Default Initial Database
+        const initialDB = {
+            settings: {
+                companyName: "SL Enterprise Ltd",
+                currency: "LKR",
+                address: "No. 123, Galle Road, Colombo 03, Sri Lanka",
+                phone: "+94 11 234 5678",
+                email: "info@slenterprise.lk",
+                taxRate: 8,
+            },
+            users: [
+                { id: "U1", name: "Super Admin", username: "admin", password: "123", role: "Super Admin", email: "admin@slenterprise.lk" },
+                { id: "U2", name: "Kamal Perera", username: "employee1", password: "123", role: "Employee", email: "kamal@slenterprise.lk" }
+            ],
+            products: [
+                { id: "P101", name: "Ceylon Black Tea 500g", category: "Beverages", buyPrice: 800, sellingPrice: 1200, stock: 45, minStock: 10, barcode: "8934501" },
+                { id: "P102", name: "Organic Coconut Oil 1L", category: "Grocery", buyPrice: 1500, sellingPrice: 2100, stock: 18, minStock: 5, barcode: "8934502" },
+                { id: "P103", name: "Basmati Rice 5kg", category: "Grocery", buyPrice: 2200, sellingPrice: 2900, stock: 4, minStock: 8, barcode: "8934503" },
+                { id: "P104", name: "Cinnamon Powder 100g", category: "Spices", buyPrice: 450, sellingPrice: 750, stock: 30, minStock: 10, barcode: "8934504" }
+            ],
+            customers: [
+                { id: "C1", name: "Nimal Silva", phone: "0771234567", email: "nimal@gmail.com", balance: 0, creditLimit: 50000 },
+                { id: "C2", name: "Saman Kumara", phone: "0719876543", email: "saman@gmail.com", balance: 4500, creditLimit: 30000 }
+            ],
+            orders: [
+                { id: "ORD-1001", customerName: "Nimal Silva", items: [{ name: "Ceylon Black Tea 500g", qty: 2, price: 1200 }], total: 2400, status: "Completed", date: "2026-07-18", createdBy: "Kamal Perera" }
+            ],
+            returns: [
+                { id: "RET-5001", orderId: "ORD-1000", productName: "Organic Coconut Oil 1L", qty: 1, reason: "Damaged packaging", refundAmount: 2100, status: "Approved", date: "2026-07-19", requestedBy: "Kamal Perera" }
+            ],
+            expenses: [
+                { id: "EXP-1", title: "Electricity Bill", category: "Utilities", amount: 14500, date: "2026-07-10" }
+            ]
+        };
+
+        const getDB = () => JSON.parse(localStorage.getItem('SL_BIZ_DB')) || initialDB;
+        const saveDB = (data) => localStorage.setItem('SL_BIZ_DB', JSON.stringify(data));
+
+        function App() {
+            const [db, setDb] = useState(getDB());
+            const [currentUser, setCurrentUser] = useState(JSON.parse(localStorage.getItem('SL_BIZ_USER')) || null);
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [darkMode, setDarkMode] = useState(false);
+            const [toast, setToast] = useState(null);
+
+            const [loginUser, setLoginUser] = useState('');
+            const [loginPass, setLoginPass] = useState('');
+
+            useEffect(() => { saveDB(db); }, [db]);
+            useEffect(() => {
+                if (darkMode) document.documentElement.classList.add('dark');
+                else document.documentElement.classList.remove('dark');
+            }, [darkMode]);
+
+            const showToast = (msg, type = 'success') => {
+                setToast({ msg, type });
+                setTimeout(() => setToast(null), 3000);
+            };
+
+            const handleLogin = (e) => {
+                e.preventDefault();
+                const user = db.users.find(u => u.username === loginUser && u.password === loginPass);
+                if (user) {
+                    setCurrentUser(user);
+                    localStorage.setItem('SL_BIZ_USER', JSON.stringify(user));
+                    showToast(`Welcome back, ${user.name}!`);
+                } else {
+                    showToast("Invalid credentials!", "error");
+                }
+            };
+
+            const handleLogout = () => {
+                setCurrentUser(null);
+                localStorage.removeItem('SL_BIZ_USER');
+                showToast("Logged out successfully");
+            };
+
+            if (!currentUser) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center bg-slate-100 dark:bg-slate-900 p-4">
+                        <div className="bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700">
+                            <div className="text-center mb-6">
+                                <h1 className="text-2xl font-bold text-brand-600 dark:text-brand-500">SL Business Pro</h1>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Enterprise Management Portal v6</p>
+                            </div>
+                            <form onSubmit={handleLogin} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Username</label>
+                                    <input type="text" required value={loginUser} onChange={e => setLoginUser(e.target.value)} placeholder="admin or employee1" className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500 dark:bg-slate-700 dark:border-slate-600 dark:text-white"/>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Password</label>
+                                    <input type="password" required value={loginPass} onChange={e => setLoginPass(e.target.value)} placeholder="123" className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500 dark:bg-slate-700 dark:border-slate-600 dark:text-white"/>
+                                </div>
+                                <button type="submit" className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg transition duration-200 shadow-md">Sign In</button>
+                            </form>
+                            <div className="mt-6 p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg text-xs text-slate-500 dark:text-slate-400">
+                                <p className="font-semibold mb-1">Demo Credentials:</p>
+                                <p>• Admin: <span className="font-mono text-slate-700 dark:text-slate-200">admin / 123</span></p>
+                                <p>• Employee: <span className="font-mono text-slate-700 dark:text-slate-200">employee1 / 123</span></p>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            const isEmployee = currentUser.role === "Employee";
+
+            return (
+                <div className="min-h-screen flex flex-col md:flex-row">
+                    {toast && (
+                        <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium transition-all duration-300 ${toast.type === 'error' ? 'bg-red-500' : 'bg-emerald-600'}`}>
+                            {toast.msg}
+                        </div>
+                    )}
+
+                    <aside className="w-full md:w-64 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 flex flex-col justify-between">
+                        <div>
+                            <div className="p-6 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                                <div>
+                                    <h2 className="font-bold text-lg text-slate-800 dark:text-white">SL Business Pro</h2>
+                                    <span className="text-xs bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 px-2 py-0.5 rounded font-medium">v6 Enterprise</span>
+                                </div>
+                            </div>
+                            <nav className="p-4 space-y-1">
+                                <SidebarBtn label="Dashboard" icon="📊" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
+                                <SidebarBtn label="Stock / Inventory" icon="📦" active={activeTab === 'stock'} onClick={() => setActiveTab('stock')} />
+                                <SidebarBtn label="Create Order" icon="🛒" active={activeTab === 'create-order'} onClick={() => setActiveTab('create-order')} />
+                                <SidebarBtn label="Stock Returns" icon="🔄" active={activeTab === 'returns'} onClick={() => setActiveTab('returns')} />
+                                
+                                {!isEmployee && (
+                                    <>
+                                        <div className="pt-4 pb-1 text-xs font-semibold text-slate-400 uppercase tracking-wider px-3">Admin Portal</div>
+                                        <SidebarBtn label="Customers" icon="👥" active={activeTab === 'customers'} onClick={() => setActiveTab('customers')} />
+                                        <SidebarBtn label="All Orders" icon="📋" active={activeTab === 'all-orders'} onClick={() => setActiveTab('all-orders')} />
+                                        <SidebarBtn label="Reports" icon="📈" active={activeTab === 'reports'} onClick={() => setActiveTab('reports')} />
+                                        <SidebarBtn label="Settings" icon="⚙️" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} />
+                                    </>
+                                )}
+                            </nav>
+                        </div>
+
+                        <div className="p-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                            <div className="flex items-center gap-3 px-2">
+                                <div className="w-8 h-8 rounded-full bg-brand-500 text-white flex items-center justify-center font-bold text-sm">{currentUser.name[0]}</div>
+                                <div className="overflow-hidden">
+                                    <p className="text-sm font-semibold truncate text-slate-800 dark:text-white">{currentUser.name}</p>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 capitalize">{currentUser.role}</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-sm flex-1 flex justify-center items-center">
+                                    {darkMode ? '☀️ Light' : '🌙 Dark'}
+                                </button>
+                                <button onClick={handleLogout} className="p-2 rounded-lg bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 text-sm flex-1 flex justify-center items-center font-medium">Logout</button>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 p-6 md:p-8 overflow-y-auto max-h-screen custom-scrollbar">
+                        {activeTab === 'dashboard' && <DashboardView db={db} currentUser={currentUser} setActiveTab={setActiveTab} />}
+                        {activeTab === 'stock' && <StockView db={db} setDb={setDb} showToast={showToast} isEmployee={isEmployee} />}
+                        {activeTab === 'create-order' && <CreateOrderView db={db} setDb={setDb} currentUser={currentUser} showToast={showToast} />}
+                        {activeTab === 'returns' && <ReturnsView db={db} setDb={setDb} currentUser={currentUser} showToast={showToast} />}
+                        {!isEmployee && activeTab === 'customers' && <CustomersView db={db} setDb={setDb} showToast={showToast} />}
+                        {!isEmployee && activeTab === 'all-orders' && <OrdersView db={db} setDb={setDb} showToast={showToast} />}
+                        {!isEmployee && activeTab === 'reports' && <ReportsView db={db} />}
+                        {!isEmployee && activeTab === 'settings' && <SettingsView db={db} setDb={setDb} showToast={showToast} />}
+                    </main>
+                </div>
+            );
+        }
+
+        function SidebarBtn({ label, icon, active, onClick }) {
+            return (
+                <button onClick={onClick} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-colors ${active ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50'}`}>
+                    <span>{icon}</span>
+                    <span>{label}</span>
+                </button>
+            );
+        }
+
+        function DashboardView({ db, currentUser, setActiveTab }) {
+            const totalSales = db.orders.reduce((acc, o) => acc + o.total, 0);
+            const lowStockCount = db.products.filter(p => p.stock <= p.minStock).length;
+
+            return (
+                <div className="space-y-6">
+                    <div>
+                        <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Welcome, {currentUser.name}</h1>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">Overview of inventory, sales orders, and business status.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <StatCard title="Total Revenue" value={`LKR ${totalSales.toLocaleString()}`} icon="💰" />
+                        <StatCard title="Total Orders" value={db.orders.length} icon="📋" />
+                        <StatCard title="Products in Stock" value={db.products.length} icon="📦" />
+                        <StatCard title="Low Stock Alerts" value={lowStockCount} icon="⚠️" badge={lowStockCount > 0 ? "Action Required" : "Normal"} />
+                    </div>
+
+                    <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+                        <h3 className="text-base font-semibold mb-4 text-slate-800 dark:text-white">Quick Workflow Shortcuts</h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <button onClick={() => setActiveTab('create-order')} className="p-4 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50/50 dark:bg-brand-900/20 text-left hover:border-brand-500 transition">
+                                <span className="text-2xl">🛒</span>
+                                <h4 className="font-bold text-brand-700 dark:text-brand-300 mt-2">Place New Order</h4>
+                                <p className="text-xs text-slate-500 mt-1">Create sales order for customer</p>
+                            </button>
+                            <button onClick={() => setActiveTab('stock')} className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-900/20 text-left hover:border-emerald-500 transition">
+                                <span className="text-2xl">📦</span>
+                                <h4 className="font-bold text-emerald-700 dark:text-emerald-300 mt-2">Check Stock Status</h4>
+                                <p className="text-xs text-slate-500 mt-1">View available quantity & alerts</p>
+                            </button>
+                            <button onClick={() => setActiveTab('returns')} className="p-4 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-900/20 text-left hover:border-amber-500 transition">
+                                <span className="text-2xl">🔄</span>
+                                <h4 className="font-bold text-amber-700 dark:text-amber-300 mt-2">Process Stock Return</h4>
+                                <p className="text-xs text-slate-500 mt-1">Submit product refund or exchange</p>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function StatCard({ title, value, icon, badge }) {
+            return (
+                <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex justify-between items-start">
+                    <div>
+                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{title}</p>
+                        <h3 className="text-xl font-bold text-slate-800 dark:text-white mt-1">{value}</h3>
+                        {badge && <span className="mt-2 inline-block text-[10px] font-semibold text-amber-700 bg-amber-100 dark:bg-amber-900/50 dark:text-amber-300 px-2 py-0.5 rounded">{badge}</span>}
+                    </div>
+                    <span className="text-2xl">{icon}</span>
+                </div>
+            );
+        }
+
+        function StockView({ db, setDb, showToast, isEmployee }) {
+            const [search, setSearch] = useState('');
+            const [showModal, setShowModal] = useState(false);
+            const [newProd, setNewProd] = useState({ name: '', category: 'Grocery', buyPrice: '', sellingPrice: '', stock: '', minStock: 5, barcode: '' });
+
+            const filteredProducts = db.products.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || p.barcode.includes(search));
+
+            const handleAddProduct = (e) => {
+                e.preventDefault();
+                const prod = {
+                    id: "P" + (Date.now() % 10000),
+                    name: newProd.name,
+                    category: newProd.category,
+                    buyPrice: parseFloat(newProd.buyPrice),
+                    sellingPrice: parseFloat(newProd.sellingPrice),
+                    stock: parseInt(newProd.stock),
+                    minStock: parseInt(newProd.minStock),
+                    barcode: newProd.barcode || Math.floor(Math.random() * 8999999 + 1000000).toString()
+                };
+                setDb({ ...db, products: [...db.products, prod] });
+                setShowModal(false);
+                showToast("Product added successfully!");
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Stock & Inventory Management</h1>
+                            <p className="text-sm text-slate-500 dark:text-slate-400">View real-time stock levels, search items, and add inventory.</p>
+                        </div>
+                        {!isEmployee && (
+                            <button onClick={() => setShowModal(true)} className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold shadow-sm transition">
+                                + Add New Product
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
+                        <div className="p-4 border-b border-slate-200 dark:border-slate-700">
+                            <input type="text" placeholder="🔍 Search product by name or barcode..." value={search} onChange={e => setSearch(e.target.value)} className="w-full sm:w-80 px-4 py-2 border rounded-xl dark:bg-slate-700 dark:border-slate-600 dark:text-white text-sm" />
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-sm">
+                                <thead className="bg-slate-50 dark:bg-slate-700/50 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
+                                    <tr>
+                                        <th className="p-4">Product Name</th>
+                                        <th className="p-4">Category</th>
+                                        <th className="p-4">Barcode</th>
+                                        <th className="p-4">Selling Price</th>
+                                        <th className="p-4">Stock Level</th>
+                                        <th className="p-4">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                                    {filteredProducts.map(p => {
+                                        const isLow = p.stock <= p.minStock;
+                                        return (
+                                            <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition">
+                                                <td className="p-4 font-semibold text-slate-800 dark:text-white">{p.name}</td>
+                                                <td className="p-4 text-slate-500 dark:text-slate-400">{p.category}</td>
+                                                <td className="p-4 font-mono text-xs">{p.barcode}</td>
+                                                <td className="p-4 font-medium">LKR {p.sellingPrice.toLocaleString()}</td>
+                                                <td className="p-4 font-bold">{p.stock} units</td>
+                                                <td className="p-4">
+                                                    {isLow ? (
+                                                        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300">Low Stock ({p.stock})</span>
+                                                    ) : (
+                                                        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">In Stock</span>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {showModal && (
+                        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+                            <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xl w-full max-w-lg border border-slate-200 dark:border-slate-700">
+                                <h3 className="text-lg font-bold mb-4 text-slate-800 dark:text-white">Add New Inventory Item</h3>
+                                <form onSubmit={handleAddProduct} className="space-y-4">
+                                    <div>
+                                        <label className="block text-xs font-medium mb-1">Product Name</label>
+                                        <input type="text" required value={newProd.name} onChange={e => setNewProd({...newProd, name: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 text-sm" />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-medium mb-1">Buy Price (LKR)</label>
+                                            <input type="number" required value={newProd.buyPrice} onChange={e => setNewProd({...newProd, buyPrice: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium mb-1">Selling Price (LKR)</label>
+                                            <input type="number" required value={newProd.sellingPrice} onChange={e => setNewProd({...newProd, sellingPrice: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 text-sm" />
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-medium mb-1">Initial Stock Qty</label>
+                                            <input type="number" required value={newProd.stock} onChange={e => setNewProd({...newProd, stock: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium mb-1">Min Stock Alert</label>
+                                            <input type="number" required value={newProd.minStock} onChange={e => setNewProd({...newProd, minStock: e.target.value})} className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 text-sm" />
+                                        </div>
+                                    </div>
+                                    <div className="flex justify-end gap-3 pt-4">
+                                        <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 border rounded-lg text-sm font-medium">Cancel</button>
+                                        <button type="submit" className="px-4 py-2 bg-brand-600 text-white rounded-lg text-sm font-semibold hover:bg-brand-700">Save Item</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function CreateOrderView({ db, setDb, currentUser, showToast }) {
+            const [selectedCustomer, setSelectedCustomer] = useState(db.customers[0]?.name || "Walk-in Customer");
+            const [cart, setCart] = useState([]);
+
+            const addToCart = (product) => {
+                if (product.stock <= 0) {
+                    showToast("Out of stock!", "error");
+                    return;
+                }
+                const existing = cart.find(item => item.id === product.id);
+                if (existing) {
+                    if (existing.qty >= product.stock) {
+                        showToast("Cannot exceed available stock limit", "error");
+                        return;
+                    }
+                    setCart(cart.map(item => item.id === product.id ? { ...item, qty: item.qty + 1 } : item));
+                } else {
+                    setCart([...cart, { ...product, qty: 1 }]);
+                }
+            };
+
+            const removeFromCart = (id) => { setCart(cart.filter(item => item.id !== id)); };
+
+            const handleCheckout = () => {
+                if (cart.length === 0) return;
+                const totalAmount = cart.reduce((acc, item) => acc + (item.sellingPrice * item.qty), 0);
+
+                const newOrder = {
+                    id: "ORD-" + Math.floor(1000 + Math.random() * 9000),
+                    customerName: selectedCustomer,
+                    items: cart.map(i => ({ name: i.name, qty: i.qty, price: i.sellingPrice })),
+                    total: totalAmount,
+                    status: "Completed",
+                    date: new Date().toISOString().split('T')[0],
+                    createdBy: currentUser.name
+                };
+
+                const updatedProducts = db.products.map(prod => {
+                    const cartItem = cart.find(c => c.id === prod.id);
+                    if (cartItem) return { ...prod, stock: prod.stock - cartItem.qty };
+                    return prod;
+                });
+
+                setDb({ ...db, products: updatedProducts, orders: [newOrder, ...db.orders] });
+                setCart([]);
+                showToast(`Order ${newOrder.id} successfully created!`);
+            };
+
+            const grandTotal = cart.reduce((acc, item) => acc + (item.sellingPrice * item.qty), 0);
+
+            return (
+                <div className="space-y-6">
+                    <div>
+                        <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Create New Order (POS)</h1>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">Add products to cart, select customer, and confirm transaction.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div className="lg:col-span-2 space-y-4">
+                            <h3 className="font-semibold text-slate-800 dark:text-white text-base">Select Products</h3>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                {db.products.map(p => (
+                                    <div key={p.id} className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex justify-between items-center">
+                                        <div>
+                                            <h4 className="font-bold text-slate-800 dark:text-white text-sm">{p.name}</h4>
+                                            <p className="text-xs text-slate-500">Stock: <span className="font-semibold">{p.stock}</span></p>
+                                            <p className="text-sm font-bold text-brand-600 dark:text-brand-400 mt-1">LKR {p.sellingPrice.toLocaleString()}</p>
+                                        </div>
+                                        <button onClick={() => addToCart(p)} disabled={p.stock <= 0} className="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 text-white rounded-lg text-xs font-semibold shadow-sm transition">+ Add</button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <h3 className="font-bold text-slate-800 dark:text-white text-base mb-4">Current Order</h3>
+                                <div className="mb-4">
+                                    <label className="block text-xs font-medium text-slate-500 mb-1">Select Customer</label>
+                                    <select value={selectedCustomer} onChange={e => setSelectedCustomer(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-sm dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                                        <option value="Walk-in Customer">Walk-in Customer</option>
+                                        {db.customers.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+                                    </select>
+                                </div>
+                                <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+                                    {cart.length === 0 ? (
+                                        <p className="text-xs text-slate-400 text-center py-8">Cart is empty</p>
+                                    ) : (
+                                        cart.map(item => (
+                                            <div key={item.id} className="flex justify-between items-center text-xs p-2 bg-slate-50 dark:bg-slate-700/50 rounded-lg">
+                                                <div>
+                                                    <p className="font-semibold text-slate-800 dark:text-white">{item.name}</p>
+                                                    <p className="text-slate-500">{item.qty} x LKR {item.sellingPrice}</p>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-bold">LKR {item.qty * item.sellingPrice}</span>
+                                                    <button onClick={() => removeFromCart(item.id)} className="text-red-500 font-bold px-1">✕</button>
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                            <div className="pt-4 border-t border-slate-200 dark:border-slate-700 mt-4">
+                                <div className="flex justify-between font-bold text-lg text-slate-800 dark:text-white mb-4">
+                                    <span>Total:</span>
+                                    <span>LKR {grandTotal.toLocaleString()}</span>
+                                </div>
+                                <button onClick={handleCheckout} disabled={cart.length === 0} className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold rounded-xl shadow-md transition text-sm">Confirm Order & Print Invoice</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function ReturnsView({ db, setDb, currentUser, showToast }) {
+            const [orderId, setOrderId] = useState('');
+            const [prodName, setProdName] = useState('');
+            const [qty, setQty] = useState(1);
+            const [reason, setReason] = useState('Damaged Product');
+
+            const handleReturn = (e) => {
+                e.preventDefault();
+                const newReturn = {
+                    id: "RET-" + Math.floor(5000 + Math.random() * 4000),
+                    orderId: orderId,
+                    productName: prodName,
+                    qty: parseInt(qty),
+                    reason: reason,
+                    status: "Approved",
+                    date: new Date().toISOString().split('T')[0],
+                    requestedBy: currentUser.name
+                };
+
+                const product = db.products.find(p => p.name.toLowerCase() === prodName.toLowerCase());
+                let updatedProducts = db.products;
+                if (product) {
+                    updatedProducts = db.products.map(p => p.id === product.id ? { ...p, stock: p.stock + parseInt(qty) } : p);
+                }
+
+                setDb({ ...db, products: updatedProducts, returns: [newReturn, ...db.returns] });
+                setOrderId(''); setProdName('');
+                showToast(`Return request ${newReturn.id} processed! Stock updated.`);
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div>
+                        <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Stock Return & Refund Handling</h1>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">Process returned goods from customers and update stock balance.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <h3 className="font-bold text-slate-800 dark:text-white mb-4 text-base">Submit Return Request</h3>
+                            <form onSubmit={handleReturn} className="space-y-4">
+                                <div>
+                                    <label className="block text-xs font-medium mb-1">Order ID</label>
+                                    <input type="text" required placeholder="e.g. ORD-1001" value={orderId} onChange={e => setOrderId(e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium mb-1">Product Name</label>
+                                    <input type="text" required placeholder="Product Name" value={prodName} onChange={e => setProdName(e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium mb-1">Quantity</label>
+                                    <input type="number" required min="1" value={qty} onChange={e => setQty(e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium mb-1">Reason for Return</label>
+                                    <select value={reason} onChange={e => setReason(e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 text-sm">
+                                        <option value="Damaged Product">Damaged Product</option>
+                                        <option value="Expired Item">Expired Item</option>
+                                        <option value="Wrong Item Delivered">Wrong Item Delivered</option>
+                                        <option value="Customer Exchange">Customer Exchange</option>
+                                    </select>
+                                </div>
+                                <button type="submit" className="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-sm shadow-sm transition">Process Return & Add Back Stock</button>
+                            </form>
+                        </div>
+
+                        <div className="lg:col-span-2 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm overflow-x-auto">
+                            <h3 className="font-bold text-slate-800 dark:text-white mb-4 text-base">Return Audit History</h3>
+                            <table className="w-full text-left text-sm">
+                                <thead className="bg-slate-50 dark:bg-slate-700/50 text-slate-500 font-semibold border-b">
+                                    <tr>
+                                        <th className="p-3">Return ID</th>
+                                        <th className="p-3">Order ID</th>
+                                        <th className="p-3">Item</th>
+                                        <th className="p-3">Qty</th>
+                                        <th className="p-3">Reason</th>
+                                        <th className="p-3">Requested By</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                                    {db.returns.map(r => (
+                                        <tr key={r.id}>
+                                            <td className="p-3 font-mono font-semibold">{r.id}</td>
+                                            <td className="p-3 text-slate-500">{r.orderId}</td>
+                                            <td className="p-3 font-medium">{r.productName}</td>
+                                            <td className="p-3 font-bold text-amber-600">{r.qty}</td>
+                                            <td className="p-3 text-slate-500">{r.reason}</td>
+                                            <td className="p-3 text-xs">{r.requestedBy}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function CustomersView({ db }) {
+            return (
+                <div className="space-y-6">
+                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Customer Directory</h1>
+                    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead className="bg-slate-50 dark:bg-slate-700/50 text-slate-600 font-semibold border-b">
+                                <tr>
+                                    <th className="p-3">Customer Name</th>
+                                    <th className="p-3">Phone</th>
+                                    <th className="p-3">Email</th>
+                                    <th className="p-3">Outstanding Balance</th>
+                                    <th className="p-3">Credit Limit</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                                {db.customers.map(c => (
+                                    <tr key={c.id}>
+                                        <td className="p-3 font-bold">{c.name}</td>
+                                        <td className="p-3">{c.phone}</td>
+                                        <td className="p-3 text-slate-500">{c.email}</td>
+                                        <td className="p-3 font-semibold text-red-500">LKR {c.balance.toLocaleString()}</td>
+                                        <td className="p-3">LKR {c.creditLimit.toLocaleString()}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        }
+
+        function OrdersView({ db }) {
+            return (
+                <div className="space-y-6">
+                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">All Sales Orders</h1>
+                    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead className="bg-slate-50 dark:bg-slate-700/50 text-slate-600 font-semibold border-b">
+                                <tr>
+                                    <th className="p-3">Order ID</th>
+                                    <th className="p-3">Customer</th>
+                                    <th className="p-3">Total Amount</th>
+                                    <th className="p-3">Processed By</th>
+                                    <th className="p-3">Date</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                                {db.orders.map(o => (
+                                    <tr key={o.id}>
+                                        <td className="p-3 font-mono font-bold text-brand-600">{o.id}</td>
+                                        <td className="p-3">{o.customerName}</td>
+                                        <td className="p-3 font-bold">LKR {o.total.toLocaleString()}</td>
+                                        <td className="p-3 text-xs">{o.createdBy}</td>
+                                        <td className="p-3 text-slate-500">{o.date}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        }
+
+        function ReportsView({ db }) {
+            const totalSales = db.orders.reduce((acc, o) => acc + o.total, 0);
+            return (
+                <div className="space-y-6">
+                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Enterprise Financial Reports</h1>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="p-5 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+                            <p className="text-xs text-slate-500">Total Sales Revenue</p>
+                            <p className="text-xl font-bold text-emerald-600 mt-1">LKR {totalSales.toLocaleString()}</p>
+                        </div>
+                        <div className="p-5 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+                            <p className="text-xs text-slate-500">Total Orders Processed</p>
+                            <p className="text-xl font-bold text-brand-600 mt-1">{db.orders.length}</p>
+                        </div>
+                        <div className="p-5 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+                            <p className="text-xs text-slate-500">Stock Return Count</p>
+                            <p className="text-xl font-bold text-amber-600 mt-1">{db.returns.length}</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function SettingsView({ db, setDb, showToast }) {
+            const handleResetDB = () => {
+                if (confirm("Are you sure you want to reset all local database data?")) {
+                    localStorage.removeItem('SL_BIZ_DB');
+                    setDb(initialDB);
+                    showToast("Database reset to initial defaults.");
+                }
+            };
+
+            return (
+                <div className="space-y-6">
+                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">System Settings & Data Control</h1>
+                    <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+                        <h3 className="font-bold text-base text-slate-800 dark:text-white">Local Database Management</h3>
+                        <button onClick={handleResetDB} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition">Reset Local Database</button>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
